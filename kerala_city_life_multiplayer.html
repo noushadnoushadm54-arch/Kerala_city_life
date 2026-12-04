@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Kerala City Life - Multiplayer Open World</title>
+<style>
+  *{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111;font-family:Arial,sans-serif}
+  canvas{display:block}
+  #hud{position:fixed;inset:0;pointer-events:none;color:#fff}
+  #title{position:absolute;top:14px;left:14px;font-weight:900;letter-spacing:2px;font-size:18px;text-shadow:0 2px 5px #000}
+  #stats{position:absolute;top:45px;left:14px;background:#111a;padding:9px 12px;border:1px solid #ffffff44;border-radius:10px;font-size:13px;line-height:1.6}
+  #mission{position:absolute;top:14px;right:14px;max-width:210px;background:#111c;padding:10px 12px;border:1px solid #ffffff55;border-radius:10px;font-size:13px;text-align:right}
+  #message{position:absolute;top:112px;left:50%;transform:translateX(-50%);background:#111d;padding:9px 14px;border-radius:9px;font-size:13px;white-space:nowrap;opacity:0;transition:opacity .2s}
+  #help{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:#111b;padding:7px 10px;border-radius:8px;font-size:11px;text-align:center;white-space:nowrap}
+  #mobile{position:fixed;inset:0;pointer-events:none}
+  #joyBase{position:absolute;left:22px;bottom:22px;width:132px;height:132px;border:2px solid #ffffff99;border-radius:50%;background:#10192388;pointer-events:auto;touch-action:none;box-shadow:0 3px 18px #0008}
+  #joyKnob{position:absolute;left:39px;top:39px;width:50px;height:50px;border-radius:50%;background:#ffffffd9;border:3px solid #2c83d5;box-shadow:0 2px 9px #0008;pointer-events:none}
+  #action{right:24px;bottom:28px;width:82px;height:58px;border-radius:15px}
+  #rideBtn{position:absolute;right:24px;bottom:98px;width:82px;height:48px;border-radius:13px;border:2px solid #fff9;background:#116b55;color:#fff;font-weight:bold;pointer-events:auto}
+  #districtBox{position:fixed;left:14px;top:172px;z-index:8;pointer-events:auto;background:#10202ddd;color:white;border:1px solid #ffffff66;border-radius:10px;padding:8px;width:190px;font-size:12px}
+  #districtSelect{width:100%;padding:7px;background:#1b3444;color:white;border:1px solid #789;border-radius:7px;margin-top:5px}
+  #travelBtn{width:100%;padding:7px;margin-top:5px;border:0;border-radius:7px;background:#168b69;color:white;font-weight:bold}
+  #placeName{margin-top:5px;color:#ffe28a;font-weight:bold}
+  #climateBtn{position:fixed;right:14px;top:145px;z-index:9;pointer-events:auto;background:#153b56;color:#fff;border:1px solid #ffffff88;border-radius:9px;padding:9px 12px;font-weight:bold}
+  @media(max-width:600px){#climateBtn{top:118px;right:8px;padding:7px 9px;font-size:11px}#districtBox{top:165px;left:8px;width:155px}#joyBase{width:118px;height:118px;left:13px;bottom:14px}#joyKnob{left:33px;top:33px;width:48px;height:48px}#action{right:15px;bottom:18px}#rideBtn{right:15px;bottom:88px}}
+  .control{pointer-events:auto;position:absolute;bottom:26px;width:62px;height:62px;border-radius:50%;border:2px solid #ffffffaa;background:#1119;color:white;font-size:22px;touch-action:none}
+  #left{left:22px} #right{left:94px} #up{right:94px} #down{right:22px}
+  #action{right:22px;bottom:102px;width:74px;height:48px;border-radius:12px;font-size:12px;font-weight:bold}
+  #reset{position:absolute;right:14px;top:90px;pointer-events:auto;background:#111b;color:#fff;border:1px solid #ffffff66;border-radius:8px;padding:8px 10px}
+  @media (hover:hover) and (pointer:fine){#mobile .control{opacity:.45}}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="title">KERALA CITY LIFE</div>
+  <div id="stats">Mode: Walking<br>Coins: <span id="coins">0</span><br>Vehicle: <span id="vehicle">On foot</span></div>
+  <div id="mission">CITY CHALLENGE<br>Collect the glowing checkpoints</div>
+  <div id="message"></div>
+  <div id="help">WASD / Arrow keys: move · E: enter/exit car · Collect glowing rings</div>
+  <button id="reset">↻ Reset</button>
+</div>
+
+<style>
+#mpPanel{position:fixed;right:14px;bottom:14px;width:min(310px,calc(100vw - 28px));max-height:48vh;background:#101923ee;color:#fff;border:1px solid #ffffff55;border-radius:13px;padding:10px;z-index:10;font:13px Arial;display:flex;flex-direction:column;gap:7px;pointer-events:auto}
+#mpPanel input{width:100%;padding:9px;border-radius:7px;border:1px solid #65717c;background:#202c37;color:#fff;min-width:0}
+#mpPanel button{border:0;border-radius:7px;padding:9px;background:#2c83d5;color:white;font-weight:bold}
+#mpTop{display:flex;justify-content:space-between;align-items:center;font-weight:bold}
+#mpStatus{font-size:11px;color:#b9d8ee}
+#chatLog{height:100px;overflow:auto;background:#080e14aa;border-radius:7px;padding:7px;line-height:1.4}
+#chatRow{display:flex;gap:5px}
+#chatRow input{flex:1}
+#mpActions{display:flex;gap:6px}
+#mpActions button{flex:1}
+#mpToggle{position:fixed;right:14px;bottom:calc(48vh + 24px);z-index:11;pointer-events:auto;background:#182532;color:#fff;border:1px solid #ffffff66;border-radius:9px;padding:8px 11px}
+#mpPanel small{color:#c4d0da}
+@media(max-width:600px){#mpPanel{bottom:8px;right:8px;max-height:43vh;width:calc(100vw - 16px)}#mpToggle{bottom:calc(43vh + 18px);right:8px}}
+</style>
+<button id="mpToggle">MULTIPLAYER / CHAT</button>
+<section id="mpPanel">
+ <div id="mpTop"><span>🌐 CITY ONLINE</span><span id="onlineCount">0 online</span></div>
+ <div id="mpStatus">Connecting to Firebase…</div>
+ <input id="nickname" maxlength="16" placeholder="Nickname (no real name needed)">
+ <div style="display:flex;gap:6px">
+  <input id="roomCode" maxlength="20" placeholder="Room code e.g. CITY123">
+  <button id="joinRoom">JOIN</button>
+ </div>
+ <div id="chatLog" aria-live="polite">Chat messages will appear here.</div>
+ <div id="chatRow"><input id="chatInput" maxlength="180" placeholder="Type a message..."><button id="sendChat">SEND</button></div>
+ <div id="mpActions"><button id="voiceBtn">🎙 Voice: OFF</button><button id="leaveRoom">LEAVE ROOM</button></div>
+ <small>Use a private room code with people you know. Voice requires microphone permission. Be careful not to share personal information.</small>
+</section>
+
+<div id="mobile">
+  <div id="joyBase" aria-label="Movement joystick"><div id="joyKnob"></div></div>
+  <button class="control" id="action">ENTER CAR</button>
+  <button id="rideBtn">BUS / TRAIN</button>
+</div>
+<div id="districtBox"><b>🗺 EXPLORE KERALA</b><select id="districtSelect"></select><button id="travelBtn">GO TO LOCATION</button><div id="placeName">Current: Kerala City</div></div>
+<button id="climateBtn">☀️ Weather: Sunny</button>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(() => {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87c9ed);
+  scene.fog = new THREE.Fog(0x87c9ed, 55, 190);
+  const camera = new THREE.PerspectiveCamera(65, innerWidth/innerHeight, .1, 400);
+  const renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight(0xdff3ff,0x65734d,2));
+  const sun = new THREE.DirectionalLight(0xffffff,2.1); sun.position.set(-35,65,25); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); scene.add(sun); window.keralaSun=sun;
+
+  const mat=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness});
+  const groundMat=mat(0x57934c), roadMat=mat(0x34383d), lineMat=mat(0xf3e7a4), sidewalkMat=mat(0x999b99);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(260,260),groundMat); ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+
+  // City grid: broad roads with sidewalks and dashed lane markings.
+  const roadPositions=[];
+  for(let i=-4;i<=4;i++){
+    const p=i*22; roadPositions.push(p);
+    const v=new THREE.Mesh(new THREE.PlaneGeometry(9,240),roadMat); v.rotation.x=-Math.PI/2; v.position.set(p,.025,0); v.receiveShadow=true; scene.add(v);
+    const h=new THREE.Mesh(new THREE.PlaneGeometry(240,9),roadMat); h.rotation.x=-Math.PI/2; h.position.set(0,.026,p); h.receiveShadow=true; scene.add(h);
+    for(let k=-5;k<=5;k++){
+      const dash1=new THREE.Mesh(new THREE.BoxGeometry(.13,.035,2.2),lineMat); dash1.position.set(p,.06,k*8); scene.add(dash1);
+      const dash2=new THREE.Mesh(new THREE.BoxGeometry(2.2,.035,.13),lineMat); dash2.position.set(k*8,.06,p); scene.add(dash2);
+    }
+  }
+  // Buildings in city blocks.
+  const buildingMats=[0xc9b8a0,0xb8c9d5,0xd6c4aa,0x9eafb9,0xd1d1c5,0xb6a6a0].map(c=>mat(c));
+  for(let x=-4;x<4;x++) for(let z=-4;z<4;z++){
+    const cx=x*22+11, cz=z*22+11;
+    if(Math.abs(cx)>103||Math.abs(cz)>103) continue;
+    const w=7+Math.random()*5, d=7+Math.random()*5, h=7+Math.random()*25;
+    const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),buildingMats[Math.floor(Math.random()*buildingMats.length)]);
+    b.position.set(cx,h/2,cz); b.castShadow=true; b.receiveShadow=true; scene.add(b);
+    const roof=new THREE.Mesh(new THREE.BoxGeometry(w+.15,.35,d+.15),mat(0x555b61)); roof.position.set(cx,h+.15,cz); scene.add(roof);
+    // simple front windows
+    const winMat=new THREE.MeshStandardMaterial({color:0x8bd2e8,metalness:.15,roughness:.25});
+    for(let yy=2.2;yy<h-1;yy+=3.1) for(let xx=-w/2+1;xx<w/2-0.5;xx+=2.2){
+      const win=new THREE.Mesh(new THREE.BoxGeometry(1.05,1.25,.08),winMat); win.position.set(cx+xx,yy,cz-d/2-.05); scene.add(win);
+    }
+  }
+  // Trees and street lamps around the map.
+  function tree(x,z){
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22,.32,2,7),mat(0x765034)); trunk.position.set(x,1,z); trunk.castShadow=true; scene.add(trunk);
+    const crown=new THREE.Mesh(new THREE.SphereGeometry(1.5,9,8),mat(0x2d713b)); crown.position.set(x,3,z); crown.castShadow=true; scene.add(crown);
+  }
+  for(let x=-110;x<=110;x+=11) for(let z=-110;z<=110;z+=11){
+    if(Math.random()>.78 && roadPositions.every(p=>Math.abs(x-p)>6 && Math.abs(z-p)>6)) tree(x,z);
+  }
+
+  // Player and car.
+  const player=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.75,4,8),mat(0x2368d1)); body.position.y=.95; body.castShadow=true; player.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.28,16,12),mat(0xe0b18a)); head.position.y=1.72; player.add(head);
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(.285,12,8,0,Math.PI*2,0,Math.PI*.48),mat(0x211a16));hair.position.set(0,1.82,0);player.add(hair);
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(.105,.12,.2,10),mat(0x9b684b));neck.position.y=1.48;player.add(neck);
+  const eyeMat=mat(0x171717,.4);
+  for(const ex of [-.095,.095]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.027,8,8),eyeMat);eye.position.set(ex,1.75,.245);player.add(eye);}
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(.045,8,8),mat(0xb77d5e));nose.position.set(0,1.68,.275);player.add(nose);
+  const shirt=new THREE.Mesh(new THREE.CapsuleGeometry(.43,.68,5,10),mat(0x167b63));shirt.position.y=.98;player.add(shirt);body.visible=false;
+  const skin=mat(0x9b684b), pants=mat(0x24364c), shoe=mat(0x17191b);
+  const limbs=[];
+  for(const side of [-1,1]){
+    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,4,7),skin);arm.position.set(side*.49,1.02,0);arm.rotation.z=side*.12;player.add(arm);
+    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.52,4,7),pants);leg.position.set(side*.19,.38,0);player.add(leg);
+    const foot=new THREE.Mesh(new THREE.BoxGeometry(.24,.13,.38),shoe);foot.position.set(side*.19,.1,-.08);player.add(foot);
+    limbs.push({arm,leg,side});
+  }
+  player.userData.limbs=limbs;
+  scene.add(player); player.position.set(0,0,5);
+
+  const car=new THREE.Group();
+  const carBody=new THREE.Mesh(new THREE.BoxGeometry(2.1,.75,4),mat(0xd52f27)); carBody.position.y=.8; carBody.castShadow=true; car.add(carBody);
+  const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.55,.75,1.9),mat(0x8ac4d8,.3)); cabin.position.set(0,1.48,-.25); cabin.castShadow=true; car.add(cabin);
+  const wheelMat=mat(0x17191b);
+  for(const x of [-1.08,1.08]) for(const z of [-1.25,1.25]){
+    const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.22,16),wheelMat); wheel.rotation.z=Math.PI/2; wheel.position.set(x,.42,z); car.add(wheel);
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.235,12),mat(0xb8c0c5,.35));hub.rotation.z=Math.PI/2;hub.position.set(x,.42,z);car.add(hub);
+  }
+  const bumperMat=mat(0x25292d);
+  for(const z of [-2.02,2.02]){const bumper=new THREE.Mesh(new THREE.BoxGeometry(2.12,.2,.16),bumperMat);bumper.position.set(0,.52,z);car.add(bumper);}
+  const glassMat=new THREE.MeshStandardMaterial({color:0x9dd9eb,metalness:.25,roughness:.18,transparent:true,opacity:.82});
+  for(const z of [-1.05,.62]){const pane=new THREE.Mesh(new THREE.BoxGeometry(1.48,.52,.035),glassMat);pane.position.set(0,1.49,z);car.add(pane);}
+  for(const x of [-.72,.72]){const lamp=new THREE.Mesh(new THREE.BoxGeometry(.42,.2,.08),mat(0xfff0b0,.3));lamp.position.set(x,.91,2.04);car.add(lamp);const tail=new THREE.Mesh(new THREE.BoxGeometry(.34,.2,.08),mat(0xff3028));tail.position.set(x,.91,-2.04);car.add(tail);}
+  const grille=new THREE.Mesh(new THREE.BoxGeometry(.8,.23,.07),mat(0x17191b));grille.position.set(0,.68,2.05);car.add(grille);
+  for(const x of [-1.12,1.12]){const mirror=new THREE.Mesh(new THREE.BoxGeometry(.28,.16,.32),mat(0x25292d));mirror.position.set(x,1.35,.45);car.add(mirror);const doorLine=new THREE.Mesh(new THREE.BoxGeometry(.025,.48,1.45),mat(0x7b1b18));doorLine.position.set(x*.82,.82,-.15);car.add(doorLine);}
+  const roofTrim=new THREE.Mesh(new THREE.BoxGeometry(1.62,.08,1.98),mat(0xb8c5ca,.35));roofTrim.position.set(0,1.88,-.25);car.add(roofTrim);
+  scene.add(car); car.position.set(3,0,8);
+
+  // Collectible checkpoints.
+  const checkpoints=[];
+  const ringMat=new THREE.MeshStandardMaterial({color:0xffdf38,emissive:0x9a6500,emissiveIntensity:1.2,metalness:.3,roughness:.25});
+  const points=[[-20,-18],[44,-18],[44,45],[-42,45],[-42,-62],[66,-62],[66,78],[0,90]];
+  points.forEach(([x,z])=>{
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(1.15,.18,10,24),ringMat.clone());
+    ring.position.set(x,1.5,z); ring.rotation.x=Math.PI/2; ring.castShadow=true; scene.add(ring); checkpoints.push(ring);
+  });
+
+  let driving=false, coins=0, speed=0, steer=0;
+  const keys={};
+  const pressed={left:false,right:false,up:false,down:false};
+  const joystick={x:0,y:0,active:false};
+  const $=id=>document.getElementById(id);
+  const joyBase=$('joyBase'),joyKnob=$('joyKnob');
+  function moveJoy(e){const r=joyBase.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const max=r.width*.34,len=Math.hypot(dx,dy);if(len>max){dx=dx/len*max;dy=dy/len*max;}joystick.x=dx/max;joystick.y=dy/max;joyKnob.style.transform=`translate(${dx}px,${dy}px)`;}
+  joyBase.addEventListener('pointerdown',e=>{joystick.active=true;joyBase.setPointerCapture(e.pointerId);moveJoy(e);});
+  joyBase.addEventListener('pointermove',e=>{if(joystick.active)moveJoy(e);});
+  function releaseJoy(){joystick.active=false;joystick.x=0;joystick.y=0;joyKnob.style.transform='translate(0,0)';}
+  joyBase.addEventListener('pointerup',releaseJoy);joyBase.addEventListener('pointercancel',releaseJoy);joyBase.addEventListener('lostpointercapture',releaseJoy);
+  function notify(t){$('message').textContent=t; $('message').style.opacity=1; clearTimeout(notify.timer); notify.timer=setTimeout(()=>$('message').style.opacity=0,1700);}
+  function toggleCar(){
+    if(!driving && player.position.distanceTo(car.position)<4.5){
+      driving=true; player.visible=false; notify('You are driving! Use arrows or WASD.');
+    }else if(driving){
+      driving=false; player.visible=true;
+      player.position.copy(car.position).add(new THREE.Vector3(2,0,0));
+      notify('You are on foot.');
+    }else notify('Walk close to the red car first.');
+    $('stats').innerHTML=`Mode: ${driving?'Driving':'Walking'}<br>Coins: <span id="coins">${coins}</span><br>Vehicle: <span id="vehicle">${driving?'Red city car':'On foot'}</span>`;
+    $('action').textContent=driving?'EXIT CAR':'ENTER CAR';
+  }
+  addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e')toggleCar();});
+  addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+  ['left','right','up','down'].forEach(k=>{
+    const el=$(k);
+    el.addEventListener('pointerdown',e=>{e.preventDefault();pressed[k]=true;el.setPointerCapture(e.pointerId);});
+    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>pressed[k]=false));
+  });
+  $('action').addEventListener('click',toggleCar);
+  $('reset').addEventListener('click',()=>{driving=false;speed=0;coins=0;car.position.set(3,0,8);car.rotation.y=0;player.position.set(0,0,5);player.visible=true;checkpoints.forEach(p=>p.visible=true);$('stats').innerHTML='Mode: Walking<br>Coins: <span id="coins">0</span><br>Vehicle: <span id="vehicle">On foot</span>';notify('City reset. Have fun!');$('action').textContent='ENTER CAR';});
+
+  window.cityGame = { scene, player, car, get driving(){ return driving; } };
+  const clock=new THREE.Clock();
+  function update(dt){
+    const forward=THREE.MathUtils.clamp((keys.w||keys.arrowup||pressed.up?1:0)-(keys.s||keys.arrowdown||pressed.down?1:0)-joystick.y,-1,1);
+    const turn=THREE.MathUtils.clamp((keys.d||keys.arrowright||pressed.right?1:0)-(keys.a||keys.arrowleft||pressed.left?1:0)+joystick.x,-1,1);
+    const actor=driving?car:player;
+    if(driving){
+      speed += forward*dt*12; speed*=Math.pow(.985,dt*60); speed=THREE.MathUtils.clamp(speed,-8,18);
+      car.rotation.y-=turn*dt*(.8+Math.abs(speed)*.045)*(speed<-.2?-1:1);
+      car.position.x+=Math.sin(car.rotation.y)*speed*dt;
+      car.position.z+=Math.cos(car.rotation.y)*speed*dt;
+    }else{
+      // Reliable walking: read joystick as a direction pad, normalize once, and
+      // animate from the original input (not the normalized vector).
+      const move=new THREE.Vector3(turn,0,-forward);
+      const walking=move.lengthSq()>.015;
+      if(walking){
+        move.normalize();
+        const cameraForward=new THREE.Vector3(Math.sin(camera.rotation.y),0,Math.cos(camera.rotation.y));
+        const cameraRight=new THREE.Vector3(cameraForward.z,0,-cameraForward.x);
+        const worldMove=cameraRight.multiplyScalar(turn).add(cameraForward.multiplyScalar(-forward)).normalize();
+        player.position.addScaledVector(worldMove,dt*7.2);
+        player.rotation.y=Math.atan2(worldMove.x,worldMove.z);
+      }
+      const phase=performance.now()*.0105;
+      (player.userData.limbs||[]).forEach(l=>{
+        const swing=walking?Math.sin(phase+l.side*Math.PI):0;
+        l.arm.rotation.x=swing*.58;
+        l.leg.rotation.x=-swing*.72;
+      });
+      player.position.y=0;
+    }
+    actor.position.x=THREE.MathUtils.clamp(actor.position.x,-118,118);
+    actor.position.z=THREE.MathUtils.clamp(actor.position.z,-118,118);
+    checkpoints.forEach(p=>{
+      if(p.visible && actor.position.distanceTo(p.position)<2.5){
+        p.visible=false;coins++;$('coins').textContent=coins;notify('Checkpoint collected! +1');
+        if(coins===points.length)notify('Amazing! You collected every checkpoint!');
+      }
+      if(p.visible)p.rotation.z+=dt*1.2;
+    });
+    // Follow camera, slightly elevated behind the active character/vehicle.
+    const yaw=actor.rotation.y;
+    const offset=new THREE.Vector3(Math.sin(yaw)*-9,6,Math.cos(yaw)*-9);
+    const desired=actor.position.clone().add(offset);
+    camera.position.lerp(desired,1-Math.pow(.001,dt));
+    camera.lookAt(actor.position.x,actor.position.y+1.1,actor.position.z);
+  }
+  function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);renderer.render(scene,camera);}
+  animate();
+  addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+  notify('Explore the city and collect all 8 checkpoints!');
+})();
+</script>
+
+<style>
+#worldLegend{position:fixed;left:14px;top:118px;z-index:4;color:#fff;background:#101923cc;border:1px solid #ffffff55;border-radius:9px;padding:8px 10px;font:11px/1.55 Arial;pointer-events:none;text-shadow:0 1px 2px #000}
+</style>
+<div id="worldLegend">🌴 KERALA VILLAGE & CITY<br>🚌 KSRTC · 🚆 Train · 🚗 Traffic</div>
+<script>
+// Kerala expansion pack: traditional homes, village roads, moving traffic, KSRTC bus and train.
+(() => {
+ const G=window.cityGame; if(!G) return;
+ const {scene}=G;
+ const M=(c,r=.85)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+ const redTile=M(0x9f3d2c), wall=M(0xe8d9b8), wood=M(0x68452d), glass=M(0x75b9d0,.35), leaf=M(0x24723b), dark=M(0x25292d);
+ const traffic=[];
+ function box(parent,w,h,d,color,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),typeof color==='number'?M(color):color);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}
+ function makeKeralaHome(x,z,variant=0){
+   const h=new THREE.Group(); h.position.set(x,0,z); scene.add(h);
+   const width=7+(variant%2), depth=6, height=3.3;
+   box(h,width,height,depth,wall,0,height/2,0);
+   // Two sloping red-tile roof panels create a recognisable Kerala gable roof.
+   const roofA=box(h,width+1,.28,depth*.57,redTile,0,height+.82,-depth*.22); roofA.rotation.x=-.55;
+   const roofB=box(h,width+1,.28,depth*.57,redTile,0,height+.82,depth*.22); roofB.rotation.x=.55;
+   box(h,1.2,2.25,.14,wood,0,1.12,depth/2+.08);
+   for(const wx of [-2.1,2.1]){box(h,1.15,1.05,.12,glass,wx,2.05,depth/2+.09);box(h,1.3,.12,.15,wood,wx,2.05,depth/2+.16);}
+   // front veranda and columns
+   box(h,width+.5,.22,1.5,wood,0,.55,depth/2+.65);
+   for(const px of [-width/2+.5,width/2-.5])box(h,.16,2.2,.16,0xe5ddc8,px,1.6,depth/2+1.2);
+   // small front steps
+   box(h,2,.22,.65,0xaaa49a,0,.12,depth/2+1.55);
+   return h;
+ }
+ function coconut(x,z,s=1){
+   const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g);
+   const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.3,6,7),M(0x805333));trunk.position.y=3;trunk.rotation.z=-.08;g.add(trunk);
+   for(let i=0;i<8;i++){const a=i*Math.PI/4;const f=new THREE.Mesh(new THREE.ConeGeometry(.23,4,5),leaf);f.position.set(Math.cos(a)*1.25,6.05+Math.sin(i*2)*.25,Math.sin(a)*1.25);f.rotation.z=-Math.cos(a)*.8;f.rotation.x=Math.sin(a)*.8;g.add(f);}
+ }
+ // Village pockets at the edge of town, connected by a narrow country road.
+ const villageRoad=box(scene,7,.07,225,0x494b49,96,.035,0); villageRoad.rotation.y=0;
+ for(let i=0;i<7;i++){
+   const z=-92+i*30;
+   makeKeralaHome(84,z,i); makeKeralaHome(108,z+12,i+1);
+   coconut(78,z-7,.9); coconut(112,z-4,1.05); coconut(91,z+8,.82);
+ }
+ // Extra greenery and a small paddy field patch.
+ const field=box(scene,24,.05,34,0x82a94b,68,.03,70);
+ for(let i=0;i<45;i++){const x=58+Math.random()*20,z=55+Math.random()*30;const stalk=new THREE.Mesh(new THREE.ConeGeometry(.08,.75,4),M(0x9dbb4c));stalk.position.set(x,.4,z);scene.add(stalk);}
+ // Road vehicles with wheels and simple windows.
+ function vehicle(color=0xffffff,type='car'){
+   const g=new THREE.Group();
+   const isBus=type==='bus', length=isBus?9:4.1, width=isBus?2.35:2.0, bodyY=isBus?1.35:.72;
+   box(g,width,isBus?2.15:.72,length,M(color),0,bodyY,0);
+   box(g,width*.82,isBus?1.05:.65,length*.67,glass,0,bodyY+(isBus?1.2:.65),-.2);
+   const wheelMat=M(0x17191b);
+   for(const x of [-width/2-.05,width/2+.05])for(const z of [-length*.32,length*.32]){const w=new THREE.Mesh(new THREE.CylinderGeometry(isBus?.48:.36,isBus?.48:.36,.2,12),wheelMat);w.rotation.z=Math.PI/2;w.position.set(x,.42,z);g.add(w);}
+   if(isBus){
+     box(g,2.2,.34,.12,0xffd52b,0,2.35,length/2+.08);
+     const board=box(g,1.8,.36,.08,0x17251d,0,2.4,-length/2-.07);
+     // label placed as a readable floating sign on the bus side
+     const sign=box(g,.035,.48,2.8,0xffdf42,width/2+.03,1.9,0);
+   }
+   g.traverse(o=>{if(o.isMesh)o.castShadow=true;});scene.add(g);return g;
+ }
+ const carColors=[0xe2e6ea,0x1e78cb,0xd7a52c,0x27945c,0xb52c2c,0x222222];
+ // Multiple lanes of ambient cars moving along the town's east-west roads.
+ for(let i=0;i<10;i++){
+   const v=vehicle(carColors[i%carColors.length]);
+   const lane=(i%2?1:-1), roadZ=[-88,-66,-44,-22,22,44,66,88][i%8];
+   v.position.set(-115+(i*27)%220,0,roadZ+lane*1.7);v.rotation.y=lane>0?Math.PI/2:-Math.PI/2;
+   traffic.push({obj:v,axis:'x',dir:lane,speed:5+Math.random()*4,limit:118});
+ }
+ // Distinctive red KSRTC-style bus with yellow band, travelling the village route.
+ const bus=vehicle(0xb51f2a,'bus');
+ box(bus,2.42,.22,8.6,0xffd52b,0,1.25,0);
+ bus.position.set(96,0,-105);bus.rotation.y=0;
+ traffic.push({obj:bus,axis:'z',dir:1,speed:8,limit:116});
+ // Railway line on the far edge, with sleepers, two rails and a moving train.
+ const railX=-112;
+ for(let z=-120;z<=120;z+=3){box(scene,3,.12,.42,0x594738,railX,.12,z);}
+ for(const x of [railX-1.05,railX+1.05])box(scene,.14,.18,245,0x55595c,x,.25,0);
+ function trainCar(isEngine=false){
+   const t=new THREE.Group();box(t,3.5,2.65,13,isEngine?0x1d5d91:0xbccbd0,0,1.8,0);
+   box(t,3.58,.34,13,isEngine?0xe3bd32:0x526b7a,0,3.15,0);
+   for(let z=-4.7;z<=4.8;z+=3.1){box(t,.08,1.05,.12,0x243846,-1.78,2.1,z);box(t,.08,1.05,.12,0x243846,1.78,2.1,z);}
+   for(const x of [-1.8,1.8])for(const z of [-4.5,4.5]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.22,12),dark);w.rotation.z=Math.PI/2;w.position.set(x,.48,z);t.add(w);}
+   scene.add(t);return t;
+ }
+ const train=[trainCar(true),trainCar(),trainCar()];
+ let trainZ=-120;
+ window.keralaTransit={bus,train,get trainZ(){return trainZ;},getRideState(){return riding?{type:riding.type,index:riding.type==='Train'?train.indexOf(riding.obj):0}:null;}};
+ // Add a little station shelter near the track.
+ const station=new THREE.Group();station.position.set(-103,0,30);scene.add(station);
+ box(station,7,.25,4,0xddd1b7,0,2.2,0);box(station,7,.2,4,redTile,0,3.5,0);
+ for(const x of [-3,3])box(station,.18,3,.18,wood,x,1.5,0);
+ const stationSign=box(station,3,.65,.12,0x174c37,0,2.8,2.05);
+ // Update traffic and train independently of player movement.
+ const clock=new THREE.Clock();
+ function tick(){const dt=Math.min(clock.getDelta(),.05);
+   for(const v of traffic){if(v.axis==='x'){v.obj.position.x+=v.dir*v.speed*dt;if(v.obj.position.x>v.limit)v.obj.position.x=-v.limit;if(v.obj.position.x< -v.limit)v.obj.position.x=v.limit;}
+     else{v.obj.position.z+=v.dir*v.speed*dt;if(v.obj.position.z>v.limit)v.obj.position.z=-v.limit;}}
+   trainZ+=dt*12;if(trainZ>130)trainZ=-130;
+   train.forEach((t,i)=>{t.position.set(railX,0,trainZ-i*14);});
+   requestAnimationFrame(tick);
+ }
+ tick();
+})();
+</script>
+
+
+<script>
+// Kerala world upgrade: mountain ranges, winding hill road, district travel and transit boarding.
+(() => {
+ const G=window.cityGame;if(!G)return;const {scene,player,car}=G;const $=id=>document.getElementById(id);
+ const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+ // Layered green mountain ranges around the town, with rocky caps and misty distant peaks.
+ for(let i=0;i<22;i++){
+   const a=i/22*Math.PI*2, radius=145+(i%3)*9, h=24+(i%5)*7, x=Math.cos(a)*radius,z=Math.sin(a)*radius;
+   const hill=new THREE.Mesh(new THREE.ConeGeometry(18+(i%4)*3,h,7),mat(i%3===0?0x456f4a:0x527f50));hill.position.set(x,h/2-2,z);hill.rotation.y=i*.4;hill.castShadow=true;scene.add(hill);
+   const peak=new THREE.Mesh(new THREE.ConeGeometry(7,h*.45,7),mat(0x7d9470));peak.position.set(x,h*.72,z);scene.add(peak);
+ }
+ // A curving hill road with yellow edge lines.
+ const roadPts=[new THREE.Vector3(90,.09,-112),new THREE.Vector3(112,.09,-88),new THREE.Vector3(126,.09,-56),new THREE.Vector3(119,.09,-22),new THREE.Vector3(133,.09,10),new THREE.Vector3(119,.09,43),new THREE.Vector3(139,.09,78),new THREE.Vector3(130,.09,112)];
+ const curve=new THREE.CatmullRomCurve3(roadPts);
+ // Flat ribbon road (instead of a round tube) so cars and characters can travel on it.
+ const roadVertices=[],roadIndices=[],edgeLines=[[],[]];
+ for(let i=0;i<=120;i++){const t=i/120,p=curve.getPoint(t),tan=curve.getTangent(t),n=new THREE.Vector3(-tan.z,0,tan.x).normalize();const left=p.clone().addScaledVector(n,-4.2),right=p.clone().addScaledVector(n,4.2);roadVertices.push(left.x,left.y,left.z,right.x,right.y,right.z);edgeLines[0].push(left.clone().addScaledVector(n,-.12));edgeLines[1].push(right.clone().addScaledVector(n,.12));if(i<120){const a=i*2;roadIndices.push(a,a+1,a+2,a+1,a+3,a+2);}}
+ const roadGeo=new THREE.BufferGeometry();roadGeo.setAttribute('position',new THREE.Float32BufferAttribute(roadVertices,3));roadGeo.setIndex(roadIndices);roadGeo.computeVertexNormals();const hillRoad=new THREE.Mesh(roadGeo,new THREE.MeshStandardMaterial({color:0x34383b,roughness:.95,side:THREE.DoubleSide}));hillRoad.receiveShadow=true;scene.add(hillRoad);
+ const edgeMat=mat(0xf0d36a);for(const pts of edgeLines){const line=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),120,.07,5,false),edgeMat);scene.add(line);}
+ // Small roadside lookout platform.
+ const lookout=new THREE.Mesh(new THREE.CylinderGeometry(5,5,.35,12),mat(0xb8a58a));lookout.position.set(127,.35,12);scene.add(lookout);
+ // District and landmark travel list. Coordinates are game-world destinations, not real GPS coordinates.
+ const destinations=[
+ ['Thiruvananthapuram','Kovalam Beach',-82,88],['Kollam','Ashtamudi Lake',-80,54],['Pathanamthitta','Konni Forest',-75,20],['Alappuzha','Backwater Village',-60,-15],['Kottayam','Vembanad Lake',-35,-45],['Idukki','Hill View Point',128,12],['Ernakulam','Marine Drive',-18,72],['Thrissur','Vadakkunnathan Temple',18,72],['Palakkad','Palakkad Fort',62,25],['Malappuram','Football Stadium',50,-65],['Kozhikode','Kozhikode Beach',-95,-70],['Wayanad','Banasura Hills',105,-90],['Kannur','Payyambalam Beach',-100,5],['Kasaragod','Bekal Fort',-70,-95]
+ ];
+ const select=$('districtSelect');destinations.forEach((d,i)=>{const o=document.createElement('option');o.value=i;o.textContent=`${i+1}. ${d[0]} — ${d[1]}`;select.appendChild(o);});
+ function label(text,x,z){const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');ctx.fillStyle='rgba(8,25,31,.82)';ctx.fillRect(0,0,512,96);ctx.strokeStyle='#f3d47b';ctx.lineWidth=5;ctx.strokeRect(3,3,506,90);ctx.fillStyle='#fff';ctx.font='bold 34px Arial';ctx.textAlign='center';ctx.fillText(text,256,61);const tex=new THREE.CanvasTexture(c);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));sprite.position.set(x,8,z);sprite.scale.set(17,3.2,1);scene.add(sprite);}
+ destinations.forEach((d,i)=>label(`${d[0]} • ${d[1]}`,d[2],d[3]));
+ // A small football ground in Malappuram: pitch, markings, goals and stands.
+ const stadium=new THREE.Group();stadium.position.set(50,0,-65);scene.add(stadium);
+ const pitch=new THREE.Mesh(new THREE.BoxGeometry(25,.12,16),mat(0x238b45));pitch.position.y=.12;stadium.add(pitch);
+ const white=mat(0xffffff);const mark=(w,h,x,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,.025,h),white);m.position.set(x,.2,z);stadium.add(m);};mark(24,.12,0,0);mark(.12,16,0,0);mark(.12,16,-12,0);mark(.12,16,12,0);mark(8,.1,0,0);
+ for(const x of [-13,13]){const goal=new THREE.Mesh(new THREE.BoxGeometry(.25,2.1,4),white);goal.position.set(x,1.2,0);stadium.add(goal);}
+ for(const z of [-10,10]){const stand=new THREE.Mesh(new THREE.BoxGeometry(30,1.3,2.5),mat(0x9e4540));stand.position.set(0,.8,z);stadium.add(stand);}
+ // Kozhikode beach: sand strip, blue sea and promenade lamps.
+ const beach=new THREE.Group();beach.position.set(-95,0,-70);scene.add(beach);
+ const sand=new THREE.Mesh(new THREE.BoxGeometry(32,.12,12),mat(0xd9c28a));sand.position.set(0,.08,0);beach.add(sand);
+ const sea=new THREE.Mesh(new THREE.BoxGeometry(32,.2,13),new THREE.MeshStandardMaterial({color:0x168bc0,roughness:.3,metalness:.1}));sea.position.set(0,.04,-12);beach.add(sea);
+ for(let x=-13;x<=13;x+=6){const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.1,4,7),mat(0x34383b));pole.position.set(x,2,5);beach.add(pole);const lamp=new THREE.Mesh(new THREE.SphereGeometry(.25,8,8),mat(0xffe7a0));lamp.position.set(x,4,5);beach.add(lamp);}
+ // Travel action places the active character at the selected landmark.
+ $('travelBtn').addEventListener('click',()=>{const d=destinations[Number(select.value)||0];const actor=G.driving?car:player;if(G.driving){actor.position.set(d[2],0,d[3]+5);}else{actor.position.set(d[2],0,d[3]+5);} $('placeName').textContent=`Current: ${d[0]} — ${d[1]}`;if(typeof window.showKeralaMessage==='function')window.showKeralaMessage(`Welcome to ${d[0]}!`);});
+ // Board the moving KSRTC bus or train by approaching and tapping BUS / TRAIN.
+ let riding=null;const rideBtn=$('rideBtn');
+ rideBtn.addEventListener('click',()=>{
+   if(riding){riding=null;player.visible=true;rideBtn.textContent='BUS / TRAIN';return;}
+   if(G.driving){rideBtn.textContent='Exit car first';return;}
+   const transit=window.keralaTransit;if(!transit)return;
+   const candidates=[{type:'KSRTC Bus',obj:transit.bus},...transit.train.map((obj,i)=>({type:'Train',obj}))];
+   let nearest=null,dist=1e9;for(const c of candidates){const d=player.position.distanceTo(c.obj.position);if(d<dist){dist=d;nearest=c;}}
+   if(nearest&&dist<13){riding=nearest;player.visible=false;rideBtn.textContent='EXIT '+(nearest.type==='Train'?'TRAIN':'BUS');}
+   else{rideBtn.textContent='GO NEAR BUS / TRAIN';setTimeout(()=>rideBtn.textContent='BUS / TRAIN',1200);}
+ });
+ const tick=()=>{if(riding){const p=riding.obj.position;player.position.set(p.x+1.8,p.y,p.z);player.rotation.y=riding.obj.rotation.y;}};const oldRender=window.requestAnimationFrame;function rideLoop(){tick();oldRender(rideLoop);}rideLoop();
+ // expose a simple notification hook for travel UI.
+ window.showKeralaMessage=(m)=>{const el=$('message');el.textContent=m;el.style.opacity=1;setTimeout(()=>el.style.opacity=0,1800);};
+})();
+</script>
+
+
+<script>
+// Dynamic Kerala climate: sunny, monsoon rain, mist and night.
+(() => {
+ const btn=document.getElementById('climateBtn');if(!btn)return;
+ const scene=window.cityGame?.scene,sun=window.keralaSun;if(!scene)return;
+ const states=[
+  {name:'Sunny',emoji:'☀️',bg:0x87c9ed,fog:0x87c9ed,density:.0045,light:2.1,hemi:1.9,rain:false},
+  {name:'Monsoon',emoji:'🌧️',bg:0x667d8c,fog:0x718493,density:.009,light:.85,hemi:1.0,rain:true},
+  {name:'Misty',emoji:'🌫️',bg:0xb8c6c4,fog:0xb8c6c4,density:.018,light:1.25,hemi:1.5,rain:false},
+  {name:'Night',emoji:'🌙',bg:0x101b35,fog:0x17233d,density:.008,light:.28,hemi:.38,rain:false}
+ ];let index=0;const drops=new THREE.Group();scene.add(drops);const dropMat=new THREE.MeshBasicMaterial({color:0xb9e5ff,transparent:true,opacity:.65});const dropGeo=new THREE.BufferGeometry();const positions=new Float32Array(900*3);for(let i=0;i<900;i++){positions[i*3]=(Math.random()-.5)*180;positions[i*3+1]=Math.random()*45;positions[i*3+2]=(Math.random()-.5)*180;}dropGeo.setAttribute('position',new THREE.BufferAttribute(positions,3));const rain=new THREE.Points(dropGeo,dropMat);drops.add(rain);drops.visible=false;
+ btn.addEventListener('click',()=>{index=(index+1)%states.length;const w=states[index];scene.background.setHex(w.bg);scene.fog.color.setHex(w.fog);scene.fog.density=w.density;if(sun)sun.intensity=w.light;scene.children.forEach(o=>{if(o.isHemisphereLight)o.intensity=w.hemi;});drops.visible=w.rain;btn.textContent=`${w.emoji} Weather: ${w.name}`;});
+ function weatherLoop(){if(drops.visible){const a=rain.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-.75;if(y<0)y=42;a.setY(i,y);}a.needsUpdate=true;}requestAnimationFrame(weatherLoop);}weatherLoop();
+})();
+</script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getDatabase, ref, set, update, onValue, push, onChildAdded, onDisconnect,
+  remove, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAaNwaSNzh_fr1i9Ab7IJLpzFBSupPYyXM",
+  authDomain: "messenger-6e780.firebaseapp.com",
+  databaseURL: "https://messenger-6e780-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "messenger-6e780",
+  storageBucket: "messenger-6e780.firebasestorage.app",
+  messagingSenderId: "846970346163",
+  appId: "1:846970346163:web:840f90a30e28a6bc882ec6",
+  measurementId: "G-2Z8MFF6JV5"
+};
+
+const cityGame = window.cityGame;
+const $ = id => document.getElementById(id);
+const status = $('mpStatus');
+const chatLog = $('chatLog');
+let db, uid, room = '', nickname = '', connected = false;
+let stopPlayers = null, stopChat = null, syncTimer = null;
+const remotePlayers = new Map();
+const peerConnections = new Map();
+let localStream = null, voiceEnabled = false;
+const rtcConfig = {iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+
+$('mpToggle').onclick = () => {
+  const panel = $('mpPanel');
+  panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+};
+$('leaveRoom').onclick = leaveRoom;
+$('joinRoom').onclick = joinRoom;
+$('sendChat').onclick = sendMessage;
+$('chatInput').addEventListener('keydown', e => { if(e.key === 'Enter') sendMessage(); });
+$('voiceBtn').onclick = toggleVoice;
+
+try {
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  db = getDatabase(app);
+  const credential = await signInAnonymously(auth);
+  uid = credential.user.uid;
+  status.textContent = 'Ready. Choose a nickname and room code.';
+} catch (err) {
+  status.textContent = `Firebase connection failed: ${err.code || err.message}. Enable Anonymous sign-in and check Realtime Database rules.`;
+  console.error(err);
+}
+
+function safeName(s){ return (s || '').trim().replace(/[<>&"'\/]/g,'').slice(0,16) || 'Player'; }
+function addChatLine(name, message, system=false){
+  const row=document.createElement('div');
+  const who=document.createElement('b'); who.textContent=system?'• ':name+': ';
+  const msg=document.createElement('span'); msg.textContent=message;
+  row.append(who,msg); chatLog.appendChild(row); chatLog.scrollTop=chatLog.scrollHeight;
+  while(chatLog.children.length>60) chatLog.removeChild(chatLog.firstChild);
+}
+function saySystem(message){ addChatLine('System',message,true); }
+
+async function joinRoom(){
+  if(!db || !uid) return;
+  if(connected) await leaveRoom();
+  nickname=safeName($('nickname').value);
+  room=$('roomCode').value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'').slice(0,20);
+  if(!room){status.textContent='Enter a room code first.';return;}
+  $('nickname').value=nickname;
+  const base=`rooms/${room}`;
+  try{
+    await set(ref(db,`${base}/players/${uid}`),{name:nickname,x:0,y:0,z:0,rotation:0,driving:false,lastSeen:serverTimestamp()});
+    await onDisconnect(ref(db,`${base}/players/${uid}`)).remove();
+    connected=true;
+    status.textContent=`Connected to room ${room}. Share this code with friends.`;
+    saySystem(`You joined ${room}.`);
+    stopPlayers=onValue(ref(db,`${base}/players`),snap=>{
+      const players=snap.val()||{};
+      $('onlineCount').textContent=`${Object.keys(players).length} online`;
+      for(const [id,data] of Object.entries(players)){
+        if(id===uid) continue;
+        if(!remotePlayers.has(id)) createRemotePlayer(id,data.name||'Player');
+        const obj=remotePlayers.get(id);
+        let tx=Number(data.x)||0,tz=Number(data.z)||0;
+        if(data.ride && window.keralaTransit){
+          const rideObj=data.ride.type==='KSRTC Bus'?window.keralaTransit.bus:window.keralaTransit.train[Number(data.ride.index)||0];
+          if(rideObj){tx=rideObj.position.x+1.8;tz=rideObj.position.z;}
+        }
+        obj.userData.target.set(tx,0,tz);
+        obj.userData.targetRot=Number(data.rotation)||0;
+        obj.userData.name=data.name||'Player';
+        obj.userData.driving=!!data.driving;obj.userData.riding=!!data.ride;
+      }
+      for(const [id,obj] of remotePlayers){
+        if(!players[id]){cityGame.scene.remove(obj);remotePlayers.delete(id);closePeer(id);}
+      }
+    });
+    stopChat=onChildAdded(ref(db,`${base}/chat`),snap=>{
+      const m=snap.val(); if(m && m.uid!==uid) addChatLine(m.name||'Player',m.text||'');
+    });
+    syncTimer=setInterval(syncMyPosition,300);
+    setupVoiceSignals();
+  }catch(err){
+    console.error(err);status.textContent='Could not join. Check Firebase Realtime Database rules.';
+  }
+}
+
+function createRemotePlayer(id,name){
+  const group=new THREE.Group();
+  const shirtColor=new THREE.Color().setHSL(Math.random(),.62,.48);
+  const shirtMat=new THREE.MeshStandardMaterial({color:shirtColor,roughness:.85});
+  const skinMat=new THREE.MeshStandardMaterial({color:0x9b684b,roughness:.9});
+  const pantMat=new THREE.MeshStandardMaterial({color:0x26394d,roughness:.9});
+  const shoeMat=new THREE.MeshStandardMaterial({color:0x17191b});
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.37,.68,5,10),shirtMat);torso.position.y=1.02;group.add(torso);
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(.1,.12,.18,8),skinMat);neck.position.y=1.48;group.add(neck);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.27,16,12),new THREE.MeshStandardMaterial({color:0xe0b18a,roughness:.9}));head.position.y=1.7;group.add(head);
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(.28,12,8,0,Math.PI*2,0,Math.PI*.5),new THREE.MeshStandardMaterial({color:0x211a16}));hair.position.y=1.8;group.add(hair);
+  const limbs=[];
+  for(const side of [-1,1]){
+    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.095,.43,4,7),skinMat);arm.position.set(side*.43,1.02,0);group.add(arm);
+    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.5,4,7),pantMat);leg.position.set(side*.17,.39,0);group.add(leg);
+    const shoe=new THREE.Mesh(new THREE.BoxGeometry(.23,.12,.34),shoeMat);shoe.position.set(side*.17,.1,-.06);group.add(shoe);
+    limbs.push({arm,leg,side});
+  }
+  group.userData={target:new THREE.Vector3(),targetRot:0,name,driving:false,limbs,lastPosition:new THREE.Vector3()};
+  cityGame.scene.add(group);remotePlayers.set(id,group);
+}
+
+function syncMyPosition(){
+  if(!connected || !cityGame) return;
+  const actor=cityGame.driving?cityGame.car:cityGame.player;
+  update(ref(db,`rooms/${room}/players/${uid}`),{
+    name:nickname,x:actor.position.x,z:actor.position.z,rotation:actor.rotation.y,
+    driving:cityGame.driving,ride:window.keralaTransit?.getRideState?.()||null,lastSeen:serverTimestamp()
+  }).catch(console.error);
+}
+
+async function sendMessage(){
+  const text=$('chatInput').value.trim().slice(0,180);
+  if(!text || !connected) return;
+  $('chatInput').value='';
+  addChatLine('You',text);
+  try{await push(ref(db,`rooms/${room}/chat`),{uid,name:nickname,text,createdAt:serverTimestamp()});}
+  catch(e){saySystem('Message could not be sent.');}
+}
+
+function closePeer(id){
+  const pc=peerConnections.get(id);
+  if(pc){pc.close();peerConnections.delete(id);}
+}
+async function setupVoiceSignals(){
+  const signalRef=ref(db,`rooms/${room}/signals/${uid}`);
+  onChildAdded(signalRef,async snap=>{
+    const signal=snap.val(); if(!signal || signal.from===uid) return;
+    if(signal.type==='offer' && voiceEnabled){
+      const pc=makePeer(signal.from);
+      await pc.setRemoteDescription(new RTCSessionDescription(signal.offer));
+      const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+      await push(ref(db,`rooms/${room}/signals/${signal.from}`),{from:uid,type:'answer',answer});
+    }else if(signal.type==='answer'){
+      const pc=peerConnections.get(signal.from);
+      if(pc && pc.signalingState!=='stable') await pc.setRemoteDescription(new RTCSessionDescription(signal.answer));
+    }else if(signal.type==='ice'){
+      const pc=peerConnections.get(signal.from);
+      if(pc && signal.candidate) try{await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));}catch(e){}
+    }
+  });
+  onChildAdded(ref(db,`rooms/${room}/signals`),async snap=>{
+    const other=snap.key;
+    if(other===uid || !voiceEnabled || peerConnections.has(other)) return;
+    const pc=makePeer(other);
+    const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+    await push(ref(db,`rooms/${room}/signals/${other}`),{from:uid,type:'offer',offer});
+  });
+}
+function makePeer(other){
+  const pc=new RTCPeerConnection(rtcConfig);
+  peerConnections.set(other,pc);
+  if(localStream) localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
+  pc.onicecandidate=e=>{if(e.candidate && connected)push(ref(db,`rooms/${room}/signals/${other}`),{from:uid,type:'ice',candidate:e.candidate.toJSON()});};
+  pc.ontrack=e=>{
+    let audio=document.getElementById('voice-'+other);
+    if(!audio){audio=document.createElement('audio');audio.id='voice-'+other;audio.autoplay=true;audio.playsInline=true;document.body.appendChild(audio);}
+    audio.srcObject=e.streams[0];
+  };
+  return pc;
+}
+async function toggleVoice(){
+  if(!connected){status.textContent='Join a room before enabling voice.';return;}
+  if(voiceEnabled){
+    voiceEnabled=false;
+    if(localStream)localStream.getTracks().forEach(t=>t.stop());
+    localStream=null;
+    for(const id of [...peerConnections.keys()])closePeer(id);
+    $('voiceBtn').textContent='🎙 Voice: OFF';
+    saySystem('Voice chat turned off.');
+    return;
+  }
+  try{
+    localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    voiceEnabled=true;
+    $('voiceBtn').textContent='🎙 Voice: ON';
+    saySystem('Voice chat is on. Your browser may ask for microphone permission.');
+    const playersSnap=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
+    const {get}=playersSnap;
+    const snap=await get(ref(db,`rooms/${room}/players`));
+    const players=snap.val()||{};
+    for(const other of Object.keys(players)){
+      if(other===uid || peerConnections.has(other))continue;
+      const pc=makePeer(other);
+      const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+      await push(ref(db,`rooms/${room}/signals/${other}`),{from:uid,type:'offer',offer});
+    }
+  }catch(err){
+    voiceEnabled=false;localStream=null;
+    $('voiceBtn').textContent='🎙 Voice: OFF';
+    status.textContent='Microphone unavailable. Allow microphone access and use HTTPS.';
+  }
+}
+
+async function leaveRoom(){
+  if(!connected)return;
+  connected=false;
+  if(syncTimer)clearInterval(syncTimer);syncTimer=null;
+  if(stopPlayers)stopPlayers();if(stopChat)stopChat();
+  if(localStream)localStream.getTracks().forEach(t=>t.stop());
+  localStream=null;voiceEnabled=false;
+  for(const id of [...peerConnections.keys()])closePeer(id);
+  document.querySelectorAll('audio[id^="voice-"]').forEach(a=>a.remove());
+  for(const obj of remotePlayers.values())cityGame.scene.remove(obj);
+  remotePlayers.clear();
+  try{await remove(ref(db,`rooms/${room}/players/${uid}`));}catch(e){}
+  $('onlineCount').textContent='0 online';
+  $('voiceBtn').textContent='🎙 Voice: OFF';
+  status.textContent='You left the room.';
+  saySystem('You left the room.');
+  room='';
+}
+window.addEventListener('beforeunload',()=>{if(connected)remove(ref(db,`rooms/${room}/players/${uid}`));});
+
+// Smoothly interpolate remote players in the shared 3D world.
+function animateRemote(){
+  for(const obj of remotePlayers.values()){
+    const before=obj.position.clone();
+    obj.position.lerp(obj.userData.target,.22);
+    obj.rotation.y += (obj.userData.targetRot-obj.rotation.y)*.18;
+    const moving=before.distanceTo(obj.position)>.008;
+    const phase=performance.now()*.009;
+    (obj.userData.limbs||[]).forEach(l=>{const swing=moving?Math.sin(phase+l.side*Math.PI)*.55:0;l.arm.rotation.x=swing;l.leg.rotation.x=-swing*.9;});
+  }
+  requestAnimationFrame(animateRemote);
+}
+animateRemote();
+</script>
+
+</body>
+</html>
